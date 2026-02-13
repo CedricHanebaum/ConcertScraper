@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<title>Concert Overview</title>
+	<style>
+		body {
+			font-family: Arial, sans-serif;
+			margin: 40px;
+		}
+		table {
+			border-collapse: collapse;
+			width: 100%;
+		}
+		th, td {
+			border: 1px solid #ddd;
+			padding: 8px;
+		}
+		th {
+			background-color: #f2f2f2;
+		}
+		tr:hover {
+			background-color: #f5f5f5;
+		}
+	</style>
+	<script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
+</head>
+<body>
+	<h1>Collected Events</h1>
+
+	<table id="events-table">
+		<thead>
+			<tr>
+				<th>Date</th>
+				<th>Venue</th>
+				<th>Artist</th>
+				<th>Title</th>
+				<th>Link</th>
+				<th>Additional Info</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for e in events %}
+			<tr>
+				<td data-sort="{{ e.date_sort }}">{{ e.date_display }}</td>
+				<td>{{ e.venue }}</td>
+				<td>{{ e.artist if e.artist else "" }}</td>
+				<td>{{ e.title }}</td>
+				<td>
+					{% if e.url %}
+						<a href="{{ e.url }}" target="_blank">Tickets</a>
+					{% endif %}
+				</td>
+				<td>{{ ", ".join(e.additional_info) }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+
+
+	<script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
+	<script>
+		new Tablesort(document.getElementById('events-table'));
+	</script>
+</body>
+</html>
