@@ -1,5 +1,6 @@
 import requests
 from bs4 import BeautifulSoup
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urljoin
 
 BASE_URL = "https://www.theater-essen.de"
@@ -19,6 +20,26 @@ def _is_non_concert(title, hall, kicker, additional_info):
     if kicker and any(kw in kicker for kw in _EXCLUDED_KICKER_SUBSTRINGS):
         return True
     return title in _EXCLUDED_TITLES
+
+
+def _fetch_program(url):
+    try:
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        resp.raise_for_status()
+    except Exception:
+        return []
+    soup = BeautifulSoup(resp.text, "html.parser")
+    items = []
+    for item in soup.select(".productionworkinformation__item"):
+        composer = item.select_one(".productionworkinformation__composer")
+        piece = item.select_one(".productionworkinformation__piece")
+        c = composer.get_text(strip=True) if composer else None
+        p = piece.get_text(strip=True) if piece else None
+        if c and p:
+            items.append(f"{c}: {p}")
+        elif p:
+            items.append(p)
+    return items
 
 
 def scrape():
@@ -67,6 +88,12 @@ def scrape():
             "title": title,
             "url": url,
             "additional_info": additional_info,
+            "program": [],
         })
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = {executor.submit(_fetch_program, e["url"]): e for e in results if e["url"]}
+        for future in as_completed(futures):
+            futures[future]["program"] = future.result()
 
     return results

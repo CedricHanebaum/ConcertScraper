@@ -28,6 +28,7 @@ def collect_events():
 		return dt.astimezone(timezone.utc)
 
 	for e in all_events:
+		e.setdefault("program", [])
 		e["_dt"] = normalize(e["date_start"])
 		if e["_dt"]:
 			e["date_display"] = e["_dt"].strftime("%d.%m.%Y %H:%M")

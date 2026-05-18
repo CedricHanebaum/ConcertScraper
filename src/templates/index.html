@@ -36,6 +36,7 @@
 				<th>Title</th>
 				<th>Link</th>
 				<th>Additional Info</th>
+				<th>Program</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -51,6 +52,7 @@
 					{% endif %}
 				</td>
 				<td>{{ ", ".join(e.additional_info) }}</td>
+				<td>{{ e.program | join("<br>") | safe }}</td>
 			</tr>
 			{% endfor %}
 		</tbody>
