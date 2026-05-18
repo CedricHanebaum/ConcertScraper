@@ -16,8 +16,13 @@ def scrape():
 		title = event.get("title", "").strip()
 		subtitle = event.get("subTitle", "").strip()
 
-		# Karneval protection
 		if "Karneval" in title or "Karneval" in subtitle:
+			continue
+		if "Führung" in title or "Führung" in subtitle:
+			continue
+		if title.startswith("Abgesagt"):
+			continue
+		if "AUSVERKAUFT" in title or "AUSVERKAUFT" in subtitle:
 			continue
 
 		full_title = title
