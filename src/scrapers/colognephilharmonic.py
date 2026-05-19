@@ -1,11 +1,36 @@
 import re
 import requests
 from bs4 import BeautifulSoup
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from urllib.parse import urljoin
 
 BASE_URL = "https://www.koelner-philharmonie.de"
 LISTING_URL = "https://www.koelner-philharmonie.de/de/konzerte"
+
+_EVENT_LINK_RE = re.compile(r"^/de/konzerte/[^?#]+/\d+$")
+
+
+def _fetch_program(url):
+	try:
+		resp = requests.get(url, timeout=10)
+		resp.raise_for_status()
+	except Exception:
+		return []
+	soup = BeautifulSoup(resp.text, "html.parser")
+	items = []
+	for item in soup.select(".works-item"):
+		composer_el = item.select_one("strong")
+		piece_divs = item.select(".works-item__wrap div > div.body")
+		c = composer_el.get_text(strip=True) if composer_el else None
+		p = piece_divs[0].get_text(strip=True) if piece_divs else None
+		if c == "- Pause -" or (not c and not p):
+			continue
+		if c and p:
+			items.append(f"{c}: {p}")
+		else:
+			items.append(p or c)
+	return items
 
 
 def _parse_date(date_str: str, time_str: str) -> str:
@@ -84,23 +109,33 @@ def scrape():
 		artist_parts = non_tag_parts[:-1]
 		artist = " | ".join(artist_parts).strip() if artist_parts else None
 
-		# find URL
-		url = None
+		# find ticket URL and event detail URL
+		ticket_url = None
+		detail_url = None
 		for link in li.find_all("a", href=True):
-			if "Tickets" in link.get_text(strip=True):
-				url = urljoin(BASE_URL, link["href"])
-				break
-
-		print(raw_text)
+			if "Tickets" in link.get_text(strip=True) and ticket_url is None:
+				ticket_url = urljoin(BASE_URL, link["href"])
+			if _EVENT_LINK_RE.match(link["href"]) and detail_url is None:
+				detail_url = urljoin(BASE_URL, link["href"])
 
 		results.append({
 			"venue": "Kölner Philharmonie",
 			"date_start": date_iso,
 			"artist": artist,
 			"title": title.strip(),
-			"url": url,
-			"additional_info": additional_info
+			"url": ticket_url,
+			"additional_info": additional_info,
+			"program": [],
+			"_detail_url": detail_url,
 		})
+
+	with ThreadPoolExecutor(max_workers=8) as executor:
+		futures = {executor.submit(_fetch_program, e["_detail_url"]): e for e in results if e["_detail_url"]}
+		for future in as_completed(futures):
+			futures[future]["program"] = future.result()
+
+	for e in results:
+		e.pop("_detail_url", None)
 
 	return results
 
