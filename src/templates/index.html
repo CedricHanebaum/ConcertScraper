@@ -23,9 +23,23 @@
 		}
 	</style>
 	<script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
+	<style>
+		#search-bar {
+			margin-bottom: 16px;
+		}
+		#search-input {
+			width: 400px;
+			padding: 6px 10px;
+			font-size: 14px;
+		}
+	</style>
 </head>
 <body>
 	<h1>Collected Events</h1>
+
+	<div id="search-bar">
+		<input type="text" id="search-input" placeholder="Search artist, title, program…" />
+	</div>
 
 	<table id="events-table">
 		<thead>
@@ -41,7 +55,7 @@
 		</thead>
 		<tbody>
 			{% for e in events %}
-			<tr>
+			<tr data-search="{{ ([e.artist or '', e.title] + e.program) | join(' ') | lower }}">
 				<td data-sort="{{ e.date_sort }}">{{ e.date_display }}</td>
 				<td>{{ e.venue }}</td>
 				<td>{{ e.artist if e.artist else "" }}</td>
@@ -62,6 +76,16 @@
 	<script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
 	<script>
 		new Tablesort(document.getElementById('events-table'));
+
+		document.getElementById('search-input').addEventListener('input', function () {
+			const tokens = this.value.toLowerCase().split(/\s+/).filter(t => t.length > 0);
+			const rows = document.querySelectorAll('#events-table tbody tr');
+			rows.forEach(function (row) {
+				const text = row.dataset.search;
+				const match = tokens.every(t => text.includes(t));
+				row.style.display = match ? '' : 'none';
+			});
+		});
 	</script>
 </body>
 </html>

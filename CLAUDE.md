@@ -34,6 +34,7 @@ Each scraper exposes a single `scrape()` function returning a list of event dict
 |---|---|---|
 | `colognephilharmonic.py` | Kölner Philharmonie | BeautifulSoup HTML parsing |
 | `tonhalle_dusseldorf.py` | Tonhalle Düsseldorf | JSON API (`/api/events`) |
+| `philharmonie_essen.py` | Philharmonie Essen | BeautifulSoup HTML parsing |
 
 **Event dict schema:**
 ```python
@@ -44,6 +45,7 @@ Each scraper exposes a single `scrape()` function returning a list of event dict
     "title": str,
     "url": str | None,
     "additional_info": list[str],
+    "program": list[str],     # "Composer: Piece" strings, fetched from detail pages
 }
 ```
 
@@ -54,7 +56,17 @@ Main adds computed display fields: `_dt`, `date_display` (DD.MM.YYYY HH:MM), `da
 1. Create `src/scrapers/<venue_name>.py` with a `scrape()` function returning the event dict schema above.
 2. Import and call it in `collect_events()` in `src/main.py`.
 
-Both existing scrapers filter out Karneval events — follow the same pattern for new venues.
+All scrapers follow the same two-phase pattern:
+- **Phase 1**: Fetch the listing page and build a list of event dicts with `"program": []` and a temporary `_detail_url` / `_link` key pointing to each event's detail page.
+- **Phase 2**: Fetch all detail pages in parallel with `ThreadPoolExecutor(max_workers=8)`, populate `program`, then remove the temporary key before returning.
+
+Filter out non-concert events (Karneval, guided tours, children's concerts, etc.) — see `philharmonie_essen.py`'s `_is_non_concert()` helper for a reusable pattern.
+
+## Future Improvement: Database-Backed Architecture
+
+See [`docs/future-db-architecture.md`](docs/future-db-architecture.md) for the full design.
+
+Decouple scraping from serving: a periodic scraper populates a SQLite database, and the web app reads from it instead of scraping on every request. Scheduled via system cron; full replace per venue inside a transaction.
 
 ## Future Improvement: LLM-Assisted Event Enrichment (Ollama)
 
