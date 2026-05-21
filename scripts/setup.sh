@@ -25,7 +25,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 VENV_DIR="$PROJECT_ROOT/.venv"
-OLLAMA_MODEL="llama3.2:1b"
+OLLAMA_MODEL="llama3.2:3b"
 OLLAMA_PID_FILE="/tmp/concertscraper_ollama.pid"
 OLLAMA_LOG="/tmp/concertscraper_ollama.log"
 

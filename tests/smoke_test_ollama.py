@@ -13,7 +13,8 @@ import sys
 import requests
 
 OLLAMA_BASE = "http://localhost:11434"
-MODEL = "llama3.2:1b"
+OLLAMA_CHAT_URL = f"{OLLAMA_BASE}/api/chat"
+MODEL = "llama3.2:3b"
 
 CHECKS = []
 
@@ -50,62 +51,67 @@ def check_model():
     return False, f"Not found. Available models: {models or '(none)'}"
 
 
-@check("Model returns valid JSON array on minimal prompt")
+@check("Model returns valid JSON object via chat API with format:json")
 def check_json_response():
-    prompt = 'Return the JSON array ["ok"]. No explanation, no markdown.'
+    prompt = 'Return the JSON object {"status": "ok"}. No explanation.'
     try:
         resp = requests.post(
-            f"{OLLAMA_BASE}/api/generate",
-            json={"model": MODEL, "prompt": prompt, "stream": False},
+            OLLAMA_CHAT_URL,
+            json={
+                "model": MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": False,
+                "format": "json",
+            },
             timeout=60,
         )
         resp.raise_for_status()
     except Exception as exc:
         return False, str(exc)
-    raw = resp.json().get("response", "").strip()
+    raw = resp.json().get("message", {}).get("content", "").strip()
     try:
         parsed = json.loads(raw)
-        if not isinstance(parsed, list):
-            return False, f"Expected a list, got {type(parsed).__name__}: {raw!r}"
+        if not isinstance(parsed, dict):
+            return False, f"Expected a dict, got {type(parsed).__name__}: {raw!r}"
         return True, f"response: {parsed}"
     except json.JSONDecodeError as exc:
-        return False, f"JSON decode error: {exc}. Raw response: {raw!r}"
+        return False, f"JSON decode error: {exc}. Raw: {raw!r}"
 
 
-@check("Model handles German concert event JSON")
+@check("Model classifies German concert events into object schema")
 def check_domain_prompt():
     payload = json.dumps([
         {"id": "0", "title": "Beethoven Sinfonie Nr. 5", "additional_info": []},
         {"id": "1", "title": "Hausführung durch die Philharmonie", "additional_info": []},
     ], ensure_ascii=False)
     prompt = (
-        "Given the JSON array of concert hall events below, return a JSON array of "
-        "'id' string values for events that are NOT musical performances "
-        "(e.g. guided tours). Return only the JSON array, no explanation, no markdown.\n\n"
-        f"Events:\n{payload}"
+        'Classify each concert hall event as "concert" or "non-concert". '
+        "Non-concerts include guided tours (Führung, Hausführung). "
+        "Return a JSON object where each key is the event id and the value is "
+        '"concert" or "non-concert".\n\n'
+        f"Input:\n{payload}"
     )
     try:
         resp = requests.post(
-            f"{OLLAMA_BASE}/api/generate",
-            json={"model": MODEL, "prompt": prompt, "stream": False},
+            OLLAMA_CHAT_URL,
+            json={
+                "model": MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": False,
+                "format": "json",
+            },
             timeout=90,
         )
         resp.raise_for_status()
     except Exception as exc:
         return False, str(exc)
-    raw = resp.json().get("response", "").strip()
-    if raw.startswith("```"):
-        lines = raw.split("\n")
-        raw = "\n".join(lines[1:])
-        if raw.rstrip().endswith("```"):
-            raw = raw[: raw.rstrip().rfind("```")]
+    raw = resp.json().get("message", {}).get("content", "").strip()
     try:
-        parsed = json.loads(raw.strip())
-        if not isinstance(parsed, list):
-            return False, f"Expected a list, got {type(parsed).__name__}: {raw!r}"
-        # We expect "1" in the result (the Hausführung), but don't fail hard here —
-        # this just checks structural validity, not usefulness.
-        hint = " (correct: ['1'] expected)" if parsed == ["1"] else f" (note: expected [\"1\"], got {parsed})"
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return False, f"Expected a dict, got {type(parsed).__name__}: {raw!r}"
+        correct = parsed.get("0") == "concert" and parsed.get("1") == "non-concert"
+        hint = " (correct)" if correct else f" (note: expected {{\"0\": \"concert\", \"1\": \"non-concert\"}}, got {parsed})"
         return True, f"response: {parsed}{hint}"
     except json.JSONDecodeError as exc:
         return False, f"JSON decode error: {exc}. Raw: {raw!r}"
