@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.pyo
+*.swp
+tests/fixtures/raw_events.json
+tests/fixtures/raw_events_sample.json

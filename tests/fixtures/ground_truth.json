@@ -1,0 +1,54 @@
+{
+  "filter_task": {
+    "description": "LLM should identify and return IDs of non-concert events to exclude.",
+    "events": [
+      {"_eval_id": "f0", "venue": "Kölner Philharmonie", "title": "Beethoven – Sinfonie Nr. 5", "additional_info": [], "artist": null, "date_start": "2026-06-01T20:00:00", "url": null, "program": []},
+      {"_eval_id": "f1", "venue": "Philharmonie Essen", "title": "Hausführung durch die Philharmonie", "additional_info": [], "artist": null, "date_start": "2026-06-02T14:00:00", "url": null, "program": []},
+      {"_eval_id": "f2", "venue": "Philharmonie Essen", "title": "Schulkonzert: Musik aus aller Welt", "additional_info": ["Schulkonzert"], "artist": null, "date_start": "2026-06-03T10:00:00", "url": null, "program": []},
+      {"_eval_id": "f3", "venue": "Tonhalle Düsseldorf", "title": "Kinderkonzert: Der Zauberlehrling", "additional_info": [], "artist": null, "date_start": "2026-06-04T11:00:00", "url": null, "program": []},
+      {"_eval_id": "f4", "venue": "Kölner Philharmonie", "title": "Panel: Die Zukunft der Klassik", "additional_info": [], "artist": null, "date_start": "2026-06-05T18:00:00", "url": null, "program": []},
+      {"_eval_id": "f5", "venue": "Kölner Philharmonie", "title": "Brahms – Ein deutsches Requiem", "additional_info": [], "artist": null, "date_start": "2026-06-06T19:30:00", "url": null, "program": []},
+      {"_eval_id": "f6", "venue": "Tonhalle Düsseldorf", "title": "Silvesterkonzert: Wiener Nacht", "additional_info": [], "artist": null, "date_start": "2026-12-31T22:00:00", "url": null, "program": []},
+      {"_eval_id": "f7", "venue": "Philharmonie Essen", "title": "Führung: Backstage in der Philharmonie", "additional_info": [], "artist": null, "date_start": "2026-06-08T15:00:00", "url": null, "program": []}
+    ],
+    "expected_filtered_ids": ["f1", "f2", "f3", "f4", "f7"],
+    "expected_kept_ids": ["f0", "f5", "f6"]
+  },
+  "split_task": {
+    "description": "LLM should split 'Performer – Program Title' into separate artist and title fields. Leave events that don't follow this pattern unchanged (artist stays null).",
+    "events": [
+      {"_eval_id": "s0", "venue": "Kölner Philharmonie", "title": "Anne-Sophie Mutter – Liebeserklärungen", "artist": null, "date_start": "2026-06-01T20:00:00", "url": null, "additional_info": [], "program": []},
+      {"_eval_id": "s1", "venue": "Kölner Philharmonie", "title": "Brahms – Ein deutsches Requiem", "artist": null, "date_start": "2026-06-02T20:00:00", "url": null, "additional_info": [], "program": []},
+      {"_eval_id": "s2", "venue": "Tonhalle Düsseldorf", "title": "Lang Lang – Chopin und Liszt", "artist": null, "date_start": "2026-06-03T20:00:00", "url": null, "additional_info": [], "program": []},
+      {"_eval_id": "s3", "venue": "Philharmonie Essen", "title": "Mahler Sinfonie Nr. 2 »Auferstehung«", "artist": null, "date_start": "2026-06-04T20:00:00", "url": null, "additional_info": [], "program": []},
+      {"_eval_id": "s4", "venue": "Tonhalle Düsseldorf", "title": "Yuja Wang – Klavierabend", "artist": null, "date_start": "2026-06-05T20:00:00", "url": null, "additional_info": [], "program": []}
+    ],
+    "expected": [
+      {"_eval_id": "s0", "artist": "Anne-Sophie Mutter", "title": "Liebeserklärungen"},
+      {"_eval_id": "s1", "artist": null, "title": "Brahms – Ein deutsches Requiem"},
+      {"_eval_id": "s2", "artist": "Lang Lang", "title": "Chopin und Liszt"},
+      {"_eval_id": "s3", "artist": null, "title": "Mahler Sinfonie Nr. 2 »Auferstehung«"},
+      {"_eval_id": "s4", "artist": "Yuja Wang", "title": "Klavierabend"}
+    ],
+    "notes": "s1 is a known ambiguity: 'Brahms' looks like a composer name, not a performer. The correct answer is no split (it's a program title). This tests that the LLM doesn't over-split."
+  },
+  "status_task": {
+    "description": "LLM should detect status markers embedded in titles or additional_info. Most events have null status.",
+    "events": [
+      {"_eval_id": "st0", "venue": "Kölner Philharmonie", "title": "ABGESAGT – Brahms Konzert", "additional_info": [], "artist": null, "date_start": "2026-06-01T20:00:00", "url": null, "program": []},
+      {"_eval_id": "st1", "venue": "Tonhalle Düsseldorf", "title": "Beethoven Konzert – AUSVERKAUFT", "additional_info": [], "artist": null, "date_start": "2026-06-02T20:00:00", "url": null, "program": []},
+      {"_eval_id": "st2", "venue": "Philharmonie Essen", "title": "Mahler Sinfonie Nr. 2", "additional_info": [], "artist": null, "date_start": "2026-06-03T20:00:00", "url": null, "program": []},
+      {"_eval_id": "st3", "venue": "Kölner Philharmonie", "title": "Abgesagt: Silvesterkonzert 2025", "additional_info": [], "artist": null, "date_start": "2026-06-04T20:00:00", "url": null, "program": []},
+      {"_eval_id": "st4", "venue": "Philharmonie Essen", "title": "Bruckner Sinfonie Nr. 9", "additional_info": [], "artist": null, "date_start": "2026-06-05T20:00:00", "url": null, "program": []},
+      {"_eval_id": "st5", "venue": "Tonhalle Düsseldorf", "title": "Brahms Violinkonzert", "additional_info": ["VERSCHOBEN auf 15.09.2026"], "artist": null, "date_start": "2026-06-06T20:00:00", "url": null, "program": []}
+    ],
+    "expected": [
+      {"_eval_id": "st0", "status": "cancelled"},
+      {"_eval_id": "st1", "status": "sold_out"},
+      {"_eval_id": "st2", "status": null},
+      {"_eval_id": "st3", "status": "cancelled"},
+      {"_eval_id": "st4", "status": null},
+      {"_eval_id": "st5", "status": "postponed"}
+    ]
+  }
+}
