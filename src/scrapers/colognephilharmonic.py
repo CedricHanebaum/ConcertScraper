@@ -88,10 +88,10 @@ def scrape():
 		content_start = time_index + 1 if time_index is not None else date_index + 1
 		content_parts = parts[content_start:]
 
-		# Stop at "Tickets"
-		if "Tickets" in content_parts:
-			tickets_index = content_parts.index("Tickets")
-			content_parts = content_parts[:tickets_index]
+		# Strip trailing UI chrome ("Tickets" button, "Favorit hinzufügen" bookmark button)
+		for sentinel in ("Tickets", "Favorit hinzufügen"):
+			if sentinel in content_parts:
+				content_parts = content_parts[:content_parts.index(sentinel)]
 
 		# Extract tags
 		additional_info = [p for p in content_parts if p.startswith("#")]
