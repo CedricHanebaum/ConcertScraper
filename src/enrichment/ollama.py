@@ -15,6 +15,7 @@ Usage:
 
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -23,26 +24,43 @@ log = logging.getLogger(__name__)
 OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "llama3.2:3b"
 
-# Response schema: {"non_concerts": ["<id>", ...]}
-_FILTER_PROMPT = """\
-You are classifying concert hall events. Identify which events are NOT musical performances.
+# Per-event binary classification prompt.
+# Response schema: {"is_concert": true} or {"is_concert": false}
+_FILTER_PROMPT_PER_EVENT = """\
+You are classifying events at a classical music concert hall.
+Decide if this event is a standard concert open to general audiences.
 
-Exclude these types (return their ids):
-- Guided tours: any title containing Fuehrung, Hausfuehrung, Backstage
-- School concerts: title or additional_info contains Schulkonzert
-- Children's/baby concerts: Kinderkonzert, Babykonzert
-- Panel discussions: title starts with Panel or Podiumsdiskussion
-- Workshops, building visits, lectures, administrative entries
+Return false for:
+- Guided tours, building tours, backstage visits (Führung, Hausfuehrung, Backstage)
+- Lectures, talks, readings (Vortrag, Lesung, Podiumsdiskussion)
+- Panel discussions, workshops
+- School or class concerts (Schulkonzert, für Grundschulen, Schulveranstaltung)
+- Baby or toddler events (für 0-2 Jahre, für Kleinkinder, Babykonzert)
+- Children's concerts (Kinderkonzert, für KITAs, für Kindergärten)
+- Administrative or placeholder entries
 
-Keep these (do NOT return their ids):
-- Orchestral concerts, chamber music, recitals, operas, choral works
-- Silvesterkonzert and similar named concert series
+Return true for:
+- Orchestral concerts, chamber music, recitals, opera, choral works
+- Jazz, world music, contemporary, pop concerts at the venue
+- Named series like Silvesterkonzert, Neujahrskonzert, Abonnementkonzert
 
-Return only: {{"non_concerts": ["id", ...]}}
-Use an empty list if all events are musical performances.
+Respond with JSON only: {{"is_concert": true}} or {{"is_concert": false}}
 
-Input:
-{payload}"""
+Title: {title}
+Additional info: {additional_info}"""
+
+# Targeted prompt for titles that already contain the word "Konzert".
+# The model only needs to check for the narrow override condition.
+_FILTER_PROMPT_KONZERT = """\
+This event title contains the word "Konzert".
+Return false ONLY if it is explicitly a concert for school classes, children, or babies \
+(e.g. Schulkonzert, Kinderkonzert, Babykonzert, für KITAs, für Grundschulen, für 0-2 Jahre).
+Otherwise return true.
+
+Respond with JSON only: {{"is_concert": true}} or {{"is_concert": false}}
+
+Title: {title}
+Additional info: {additional_info}"""
 
 # Response schema: {"<id>": <performer_name_or_null>, ...}
 # Title splitting is done in code to avoid LLM text corruption.
@@ -130,23 +148,34 @@ def _call_ollama(prompt):
     return json.loads(raw)
 
 
-def _filter_non_concerts(events):
-    for i, e in enumerate(events):
-        e["_id"] = str(i)
+def _classify_one(event):
+    """Returns True if the event is a concert. Defaults to True on any error."""
     try:
-        payload = [
-            {"id": e["_id"], "title": _plain(e["title"]), "additional_info": e.get("additional_info", [])}
-            for e in events
-        ]
-        result = _call_ollama(
-            _FILTER_PROMPT.format(payload=json.dumps(payload, ensure_ascii=False))
-        )
-        excluded_ids = set(result.get("non_concerts", []))
-        result = [e for e in events if e["_id"] not in excluded_ids]
-    finally:
-        for e in events:
-            e.pop("_id", None)
-    return result
+        title = _plain(event["title"])
+        additional_info = json.dumps(event.get("additional_info", []), ensure_ascii=False)
+        if "konzert" in title.lower():
+            prompt = _FILTER_PROMPT_KONZERT.format(title=title, additional_info=additional_info)
+        else:
+            prompt = _FILTER_PROMPT_PER_EVENT.format(title=title, additional_info=additional_info)
+            program = event.get("program", [])
+            if program:
+                prompt += f"\nProgram: {json.dumps(program, ensure_ascii=False)}"
+        result = _call_ollama(prompt)
+        return bool(result.get("is_concert", True))
+    except Exception as exc:
+        log.warning("ollama filter for %r failed: %s", event.get("title", ""), exc)
+        return True
+
+
+def _filter_non_concerts(events):
+    # Events with a populated program are confirmed concerts — skip the LLM.
+    needs_classify = [e for e in events if not e.get("program")]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        keep_flags = list(pool.map(_classify_one, needs_classify))
+    llm_kept = {id(e) for e, keep in zip(needs_classify, keep_flags) if keep}
+
+    return [e for e in events if e.get("program") or id(e) in llm_kept]
 
 
 def _split_artist_title(events):

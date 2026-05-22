@@ -7,6 +7,7 @@ from flask import Flask, render_template
 from scrapers.colognephilharmonic import scrape as scrape_cologne
 from scrapers.tonhalle_dusseldorf import scrape as scrape_tonhalle
 from scrapers.philharmonie_essen import scrape as scrape_philharmonie_essen
+from scrapers.konzerthaus_dortmund import scrape as scrape_konzerthaus_dortmund
 
 
 app = Flask(__name__)
@@ -18,6 +19,7 @@ def collect_events():
 	all_events.extend(scrape_cologne())
 	all_events.extend(scrape_tonhalle())
 	all_events.extend(scrape_philharmonie_essen())
+	all_events.extend(scrape_konzerthaus_dortmund())
 
 	def normalize(dt_str):
 		if not dt_str:
